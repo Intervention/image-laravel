@@ -56,17 +56,15 @@ class ServiceProvider extends BaseServiceProvider
             'intervention-image',
         );
 
-        $this->app->singleton(Facades\Image::BINDING, function () {
-            return new ImageManager(...$this->config());
-        });
-
-        $this->app->singleton(ImageManager::class, function () {
-            return new ImageManager(...$this->config());
-        });
-
+        // One shared instance, reachable through the facade binding, the
+        // concrete class and the interface, so configuration or state
+        // changed through one entry point is seen through the others.
         $this->app->singleton(ImageManagerInterface::class, function () {
             return new ImageManager(...$this->config());
         });
+
+        $this->app->alias(ImageManagerInterface::class, Facades\Image::BINDING);
+        $this->app->alias(ImageManagerInterface::class, ImageManager::class);
     }
 
     /**

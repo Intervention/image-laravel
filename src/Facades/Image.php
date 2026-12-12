@@ -9,6 +9,7 @@ use Intervention\Image\Interfaces\AnimationFactoryInterface;
 use Intervention\Image\Interfaces\DataUriInterface;
 use Intervention\Image\Interfaces\DecoderInterface;
 use Intervention\Image\Interfaces\ImageInterface;
+use Intervention\Image\Interfaces\ImageManagerInterface;
 use SplFileInfo;
 use Stringable;
 
@@ -32,5 +33,18 @@ class Image extends Facade
     protected static function getFacadeAccessor()
     {
         return self::BINDING;
+    }
+
+    /**
+     * The class Mockery should mock when the facade is faked in tests.
+     *
+     * The resolved instance is an ImageManager, which is final and cannot
+     * be mocked, so Image::shouldReceive() / Image::spy() would fail.
+     * Mocking the interface instead makes the facade fakeable like other
+     * Laravel facades.
+     */
+    protected static function getMockableClass(): string
+    {
+        return ImageManagerInterface::class;
     }
 }
