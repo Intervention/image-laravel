@@ -11,6 +11,7 @@ use Intervention\Image\Interfaces\ImageInterface;
 use Illuminate\Http\Response;
 use Intervention\Image\FileExtension;
 use Intervention\Image\Format;
+use Intervention\Image\Interfaces\ImageManagerInterface;
 use Intervention\Image\MediaType;
 
 class ServiceProvider extends BaseServiceProvider
@@ -24,16 +25,16 @@ class ServiceProvider extends BaseServiceProvider
     {
         // define config files for publishing
         $this->publishes([
-            __DIR__ . '/../config/image.php' => config_path(Facades\Image::BINDING . '.php')
+            __DIR__ . '/../config/intervention-image.php' => config_path('intervention-image.php'),
         ]);
 
         // register response macro "image"
         ResponseFacade::resolved(function ($factory): void {
-            if ($factory::hasMacro(Facades\Image::BINDING)) {
+            if ($factory::hasMacro('image')) {
                 return;
             }
 
-            $factory::macro(Facades\Image::BINDING, function (
+            $factory::macro('image', function (
                 ImageInterface $image,
                 null|string|Format|MediaType|FileExtension $format = null,
                 mixed ...$options,
@@ -51,18 +52,49 @@ class ServiceProvider extends BaseServiceProvider
     public function register()
     {
         $this->mergeConfigFrom(
-            __DIR__ . '/../config/image.php',
-            Facades\Image::BINDING
+            __DIR__ . '/../config/intervention-image.php',
+            'intervention-image',
         );
 
-        $this->app->singleton(Facades\Image::BINDING, function () {
-            return new ImageManager(
-                driver: config('image.driver'),
-                autoOrientation: config('image.options.autoOrientation', true),
-                decodeAnimation: config('image.options.decodeAnimation', true),
-                backgroundColor: config('image.options.backgroundColor', 'ffffff'),
-                strip: config('image.options.strip', false)
-            );
+        // One shared instance, reachable through the facade binding, the
+        // concrete class and the interface, so configuration or state
+        // changed through one entry point is seen through the others.
+        $this->app->singleton(ImageManagerInterface::class, function () {
+            return new ImageManager(...$this->config());
         });
+
+        $this->app->alias(ImageManagerInterface::class, Facades\Image::BINDING);
+        $this->app->alias(ImageManagerInterface::class, ImageManager::class);
+    }
+
+    /**
+     * Get image manager config values.
+     *
+     * @return array{
+     *      'driver': string,
+     *      'autoOrientation': bool,
+     *      'decodeAnimation': bool,
+     *      'backgroundColor': mixed,
+     *      'strip': bool}
+     */
+    private function config(): array
+    {
+        $filename = $this->hasPublishedLegacyConfig() ? 'image' : 'intervention-image';
+
+        return [
+            'driver' => config($filename . '.driver'),
+            'autoOrientation' => config($filename . '.options.autoOrientation', true),
+            'decodeAnimation' => config($filename . '.options.decodeAnimation', true),
+            'backgroundColor' => config($filename . '.options.backgroundColor', 'ffffff'),
+            'strip' => config($filename . '.options.strip', false),
+        ];
+    }
+
+    /**
+     * Determine if a legacy config file for Intervention Image Laravel is published.
+     */
+    private function hasPublishedLegacyConfig(): bool
+    {
+        return is_array(config('image.options'));
     }
 }
