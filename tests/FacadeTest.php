@@ -12,6 +12,8 @@ use Intervention\Image\Exceptions\DirectoryNotFoundException;
 use Intervention\Image\Exceptions\InvalidArgumentException;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
+use Intervention\Image\Interfaces\ImageManagerInterface;
+use Mockery;
 use Intervention\Image\Laravel\Facades\Image as ImageFacade;
 use Orchestra\Testbench\Concerns\WithWorkbench;
 use Orchestra\Testbench\TestCase as TestBenchTestCase;
@@ -115,5 +117,25 @@ final class FacadeTest extends TestBenchTestCase
             ImageInterface::class,
             ImageFacade::createImage(30, 20, fn () => null),
         );
+    }
+
+    public function testFacadeCanBeFaked(): void
+    {
+        $image = Mockery::mock(ImageInterface::class);
+
+        ImageFacade::shouldReceive('decode')
+            ->once()
+            ->with('image-content')
+            ->andReturn($image);
+
+        $this->assertSame($image, ImageFacade::decode('image-content'));
+    }
+
+    public function testAllBindingsResolveToTheSameInstance(): void
+    {
+        $manager = $this->app->make(ImageFacade::BINDING);
+
+        $this->assertSame($manager, $this->app->make(ImageManager::class));
+        $this->assertSame($manager, $this->app->make(ImageManagerInterface::class));
     }
 }
